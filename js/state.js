@@ -17,6 +17,7 @@ export function store(k, v) { try { localStorage.setItem('kp.' + k, JSON.stringi
 export const DELHI = { city: 'New Delhi', state: 'Delhi', country: 'India', lat: 28.6358, lon: 77.2245, zone: 'Asia/Kolkata' };
 export const PREFS0 = { place: DELHI, opt: { ...E.DEFAULTS }, fortuna: 'lagna', lang: 'en', style: 'bhav', color: 'color', names: 'south', dasaLevel: 4, orbs: A.defaultOrbs(), consultant: '', printPages: 'current' };
 const saved = load('prefs', {});
+if (saved.orbs && !(saved.orbs.asp?.[54] >= 0)) delete saved.orbs; // stored before the 45 and 54 degree aspects existed
 export const S = {
   prefs: { ...PREFS0, ...saved, opt: { ...E.DEFAULTS, ...saved.opt } }, charts: load('charts', []), cities: load('cities', []),
   data: null, chart: null, jd: 0, tz: 0, transitJd: 0, page: 1, dasaFrom: null, dirty: false,

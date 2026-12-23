@@ -169,18 +169,27 @@ export const ashtaka = () => win('av', 'Ashtakavarga Table', PB + '<div class="s
 
 // ---- Western aspects
 const CP = c => c.cusps.map((k, i) => ({ lon: k.lon, label: i ? ROMAN[i] : 'ASC' })), PP = c => c.planets.map(p => ({ ...p, label: p3(p.name) }));
-function aspGrid(kind, names = true) {
-  const N = PP(S.chart), T = PP(S.transit), [rows, cols] = { nn: [N, N], nc: [N, CP(S.chart)], tn: [T, N], tc: [T, CP(S.chart)] }[kind], cusp = kind[1] === 'c';
-  return `<table class="asp"><tr><th>Planet</th>${cols.map(c => `<th>${c.label}</th>`).join('')}</tr>${rows.map(r => `<tr><th>${r.label}</th>${cols.map(c => { const a = cusp ? A.western(c, r, S.prefs.orbs) : A.western(r, c, S.prefs.orbs); return `<td class="${a.q}" title="${a.name}">${+a.x.toFixed(2)}${names && a.name ? `<small>${a.name}</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</table>`;
+const LG = c => ({ lon: c.cusps[0].lon, label: 'Lagna' });
+const AH = { nn: ['Aspects to<br>Planet', 'Aspects From Natal Planets (down)'], nc: ['From<br>Planet', 'Aspects to Cusps'], tn: ['From<br>Transit Pl.', 'Aspects to Natal Planets (down)'], tc: ['From<br>Transit Pl.', 'Aspects to Natal Cusps'] };
+function aspGrid(kind, full = true) { // full: single-table window, with aspect names and Lagna
+  const N = PP(S.chart), T = PP(S.transit), L = LG(S.chart), cusp = kind[1] === 'c';
+  const [rows, cols] = { nn: [full ? [L, ...N] : N, N], nc: [N, CP(S.chart)], tn: full ? [[LG(S.transit), ...T], [{ ...L, label: 'Asc.' }, ...N]] : [T, N], tc: [T, CP(S.chart)] }[kind];
+  return `<table class="asp"><tr><th${full ? ' rowspan="2"' : ''}>${full ? AH[kind][0] : 'Planet'}</th>${full ? `<th colspan="${cols.length}">${AH[kind][1]}</th></tr><tr>` : ''}${cols.map(c => `<th>${c.label}</th>`).join('')}</tr>${rows.map(r => `<tr><th>${r.label}</th>${cols.map(c => { const a = cusp ? A.western(c, r, S.prefs.orbs) : A.western(r, c, S.prefs.orbs); return `<td class="${a.q}" title="${a.name}">${+a.x.toFixed(2)}${full && a.name ? `<small>${a.name}</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</table>`;
 }
 const AT = { nn: 'Planetary Aspects and conjunctions among Natal Planets', nc: 'Aspects and conjunctions Natal Planet to Natal Cusps', tn: 'Aspects among Transit & Natal planets', tc: 'Planetary Aspects Transit Planets to Natal Cusps' };
 const LEG = '<div class="row leg"><span class="vg">Very Good</span><span class="g">Good</span><span class="mg">Mild Good</span><span class="cj">Conjunction</span><span class="ve">Very Evil</span><span class="me">Mild Evil</span></div>';
-export function aspects(k) { const w = win('asp' + k, 'Planetary Aspects - Western', `<h4>${AT[k]}</h4><div class="scroll" style="max-height:62dvh">${aspGrid(k)}</div><div class="row"><button id="r">Refresh</button><button id="o">View/Set orbs</button>${PB}</div>${LEG}`, 980); w.$('#r').onclick = () => { refresh(); aspects(k); }; w.$('#o').onclick = () => orbs(() => aspects(k)); }
-function orbs(done) {
-  const o = structuredClone(S.prefs.orbs), inp = (id, v) => `<input data-o="${id}" value="${v}" style="width:52px" inputmode="decimal" aria-label="Orb ${id}">`;
-  const w = win('orbs', 'Set Orbs', `<div class="grid2"><div>${table(['Aspect', 'Angle', 'Orb'], A.WESTERN.map(a => [a[1], a[0], inp('a' + a[0], o.asp[a[0]])]))}</div><div>${table(['Conjunction', 'Applying', 'Separating'], E.PLANETS.map(n => [p3(n), inp(`c0${n}`, o.conj[n][0]), inp(`c1${n}`, o.conj[n][1])]))}</div></div><p class="err"></p><div class="row"><button id="d">Set Default Orbs</button><button id="s">Save</button></div>`, 560);
-  w.$('#d').onclick = () => { S.prefs.orbs = A.defaultOrbs(); savePrefs(); w.close(); done(); };
-  w.$('#s').onclick = () => guard(w, () => { for (const i of w.$$('[data-o]')) { const v = Number(i.value), k = i.dataset.o; if (i.value.trim() === '' || !(v >= 0 && v <= 15)) throw new Error('Orbs must be between 0 and 15 degrees.'); if (k[0] === 'a') o.asp[k.slice(1)] = v; else o.conj[k.slice(2)][+k[1]] = v; } S.prefs.orbs = o; savePrefs(); w.close(); done(); });
+const OTHER = { nn: 'nc', nc: 'nn', tn: 'tc', tc: 'tn' };
+export function aspects(k) {
+  const title = { nn: 'Planetary Aspects to planets and conjunctions - Western', nc: 'Planetary Aspects to cusps - Western', tn: 'Planetary Aspects - Natal Vs Transit planets - Western', tc: 'Planetary Aspects - Transit planets to Natal cusps - Western' }[k];
+  const w = win('asp', title, `<h4>${AT[k]}</h4><div class="scroll" style="max-height:66dvh">${aspGrid(k)}</div><div class="row"><button id="r">Refresh</button><button id="oc">View/Set orbs for Conjunction</button><button id="oa">View/Set orbs for Aspects</button><button id="sw"><b>${k[1] === 'c' ? 'Planet-&gt;Planet' : 'Planet-&gt;Cusps'}</b></button>${PB}</div>${LEG}`, 1060), again = () => aspects(k);
+  w.$('#r').onclick = () => { refresh(); again(); }; w.$('#oc').onclick = () => orbs('c', again); w.$('#oa').onclick = () => orbs('a', again); w.$('#sw').onclick = () => aspects(OTHER[k]);
+}
+function orbs(what, done) {
+  const o = structuredClone(S.prefs.orbs), inp = (id, v) => `<input data-o="${id}" value="${v}" style="width:60px" inputmode="decimal" aria-label="Orb ${id}">`;
+  const w = win('orbs', what === 'a' ? 'Set Orbs for Aspects' : 'Set Orbs for Conjunction', `<div class="scroll">${what === 'a' ? table(['Aspect', 'Angle', 'Orb'], A.WESTERN.map(a => [a[1], a[0], inp('a' + a[0], o.asp[a[0]])])) : table(['Planet', 'Applying', 'Separating'], E.PLANETS.map(n => [p3(n), inp(`c0${n}`, o.conj[n][0]), inp(`c1${n}`, o.conj[n][1])]))}</div><p class="err"></p><div class="row"><button id="d">Set Default Orbs</button><button id="s"><b>Save</b></button></div>`, 360);
+  const end = () => { savePrefs(); w.close(); done(); };
+  w.$('#d').onclick = () => { S.prefs.orbs = { ...o, ...(what === 'a' ? { asp: A.defaultOrbs().asp } : { conj: A.defaultOrbs().conj }) }; end(); };
+  w.$('#s').onclick = () => guard(w, () => { for (const i of w.$$('[data-o]')) { const v = Number(i.value), k = i.dataset.o; if (i.value.trim() === '' || !(v >= 0 && v <= 15)) throw new Error('Orbs must be between 0 and 15 degrees.'); if (k[0] === 'a') o.asp[k.slice(1)] = v; else o.conj[k.slice(2)][+k[1]] = v; } S.prefs.orbs = o; end(); });
 }
 export const allAspects = () => win('all', 'All Western Aspects View (Hits)', `<div style="width:1560px"><div class="row">${PB}${LEG}</div><div class="grid2">${['tn', 'tc', 'nn', 'nc'].map(k => `<div><h4>${AT[k]}</h4>${aspGrid(k, false)}</div>`).join('')}</div><h4>Nadi Co-ordinates Details</h4>${nadiDetails()}<p><span style="background:#3fc0ff">&nbsp;Natal&nbsp;</span> <span style="background:#a9e01e">&nbsp;Transit&nbsp;</span></p>${linear(S.chart.planets, S.transit.planets, S.chart.cusps)}</div>`, 1600);
 export const angular = () => { const p = [...PP(S.chart), ...CP(S.chart)]; win('ang', 'Angular Distances (shortest arc, natal)', `${PB}<div class="scroll" style="max-height:70dvh"><table class="asp"><tr><th></th>${p.map(x => `<th>${x.label}</th>`).join('')}</tr>${p.map(a => `<tr><th>${a.label}</th>${p.map(b => `<td>${+Math.abs(E.norm(a.lon - b.lon + 180) - 180).toFixed(2)}</td>`).join('')}</tr>`).join('')}</table></div>`, 1150); };

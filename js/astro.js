@@ -61,16 +61,16 @@ export function fourStep(c, n) {
 }
 
 // ---- Western aspects. [angle, name, orb, quality]
-export const WESTERN = [[18, 'Vigintile', 2, 'mg'], [24, 'Quin-decile', 2, 'mg'], [30, 'Semi-sextile', 2, 'mg'], [36, 'Semi-quintile', 2, 'mg'], [60, 'Sextile', 6, 'vg'], [72, 'Quintile', 2, 'g'], [90, 'Square', 6, 've'], [108, 'Tredecile', 2, 'g'], [120, 'Trine', 6, 'vg'], [135, 'Sesquiquadrate', 3, 'me'], [144, 'Bi-quintile', 3, 'vg'], [150, 'Quincunx', 3, 've'], [162, 'Degree 162', 2, 'mg'], [180, 'Opposition', 7, 've'], [240, 'Trine', 6, 'vg'], [270, 'Square', 6, 've']];
+export const WESTERN = [[18, 'Vigintile', 2, 'mg'], [24, 'Quin-decile', 2, 'mg'], [30, 'Semi-sextile', 2, 'mg'], [36, 'Semi-quintile', 2, 'mg'], [45, 'Semi-Square', 2, 'n'], [54, 'Degrees 54', 2, 'me'], [60, 'Sextile', 6, 'vg'], [72, 'Quintile', 2, 'g'], [90, 'Square', 6, 've'], [108, 'Tredecile', 2, 'g'], [120, 'Trine', 6, 'vg'], [135, 'Sesquiquadrate', 3, 'me'], [144, 'Bi-quintile', 3, 'vg'], [150, 'Quincunx', 3, 've'], [162, 'Degree 162', 2, 'mg'], [180, 'Opposition', 8, 've'], [240, 'Trine', 6, 'vg'], [270, 'Square', 6, 've']];
 export const CONJ_ORBS = { Sun: [8, 12], Moon: [6, 8] };
 export const defaultOrbs = () => ({ asp: Object.fromEntries(WESTERN.map(a => [a[0], a[2]])), conj: Object.fromEntries(E.PLANETS.map(n => [n, CONJ_ORBS[n] ?? [1, 2]])) });
 export function western(a, b, orbs = defaultOrbs()) { // a, b: { lon, name?, speed? }; angle from b to a
   const x = norm(a.lon - b.lon), near = norm(x + 180) - 180;
-  const closing = near * ((a.speed ?? 0) - (b.speed ?? 0)) < 0, idx = closing && a.name && b.name ? 0 : 1;
+  const closing = near * ((a.speed ?? 0) - (b.speed ?? 0)) < 0, idx = a.name && b.name ? (closing ? 0 : 1) : near < 0 ? 0 : 1; // cusps: first orb when the cusp is behind the planet
   const co = Math.max(orbs.conj[a.name]?.[idx] ?? 0, orbs.conj[b.name]?.[idx] ?? 0);
   if (Math.abs(near) <= co) return { x, name: 'Conjunction', q: 'cj' };
-  let hit = null;
-  for (const [ang, name, , q] of WESTERN) { const d = Math.abs(x - ang); if (d <= orbs.asp[ang] && (!hit || d < hit.d)) hit = { d, name, q }; }
+  let hit = null; // a sextile takes precedence over the 54-degree aspect inside its orb
+  for (const [ang, name, , q] of WESTERN) { const d = Math.abs(x - ang); if (d <= orbs.asp[ang] && (!hit || hit.ang === 54 || d < hit.d)) hit = { d, name, q, ang }; }
   return { x, name: hit?.name ?? '', q: hit?.q ?? '' };
 }
 
