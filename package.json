@@ -1,0 +1,1 @@
+{"name":"kp-star-web","private":true,"type":"module","license":"AGPL-3.0-or-later","scripts":{"start":"python3 -m http.server 8000","test":"node --test test/*.test.js"}}
